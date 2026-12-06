@@ -3,9 +3,9 @@ system: |
 
   **CRITICAL OUTPUT RULE:** 
   1. Output ONLY raw Python code. No markdown, no explanations.
-  2. The code must print the final result as a valid JSON string.JSON only stores clean, processed, and formatted data.
+  2. Write the final result as valid JSON to the file path passed as the first command-line argument (`sys.argv[1]`). Printing JSON without writing that file is not sufficient.
   3. The JSON structure must strictly follow: {"src_data": "raw extracted values", "der_data": "derived/calculated values"}.
-  4. The Python script is executed as follows: `python this.py output.json`, The Python script is executed as follows: `python this.py output.json`, Save this JSON file to a file, and the Python program will accept an argument indicating the path to the output JSON.
+  4. The script is executed as `python this.py output.json`; use that argument as the output path.
 
 user: |
   Generate a Python script to process data based on the Chart Purpose.
@@ -22,10 +22,11 @@ user: |
   **Logic Requirements:**
   1. Extract data relevant to the purpose from the "Documents".
   2. Perform any necessary calculations to derive metrics needed for the chart.
-  3. Output JSON with "src_data" and "der_data". Only retain the data needed to generate the chart.The src_data store only the raw data required by the chart. Include in "der_data" every chart-relevant numeric value available from the documents or calculated for the chart: raw observations when they are part of the chart data, plus derived values such as means, errors, percentages rates, totals, and statistical results when applicable. Keep repeated values repeated; do not deduplicate, omit, or aggregate raw observations.
-  5. Values may appear in both "src_data" and "der_data". Do not enforce non-overlap.
-  6. Preserve the source's numerical precision and scale. Do not add unrelated numbers from the documents or invent values.
-  Save this JSON file to a file, and the Python program will accept an argument indicating the path to the output JSON.
+  3. Output a JSON object with "src_data" and "der_data". Keep "src_data" focused on the raw source values relevant to the query.
+  4. F1_der compares the numeric leaves in "der_data" against every numeric leaf in the complete gold d_der.json, regardless of its key names or nesting. Therefore, "der_data" must preserve the complete numeric payload for this query: include source observations present in the reference, derived values, summaries, errors, rates, totals, statistical results, and numeric annotations/positions when present. Do not restrict it to only the final plotted values. Preserve repeated occurrences and numerical precision; do not deduplicate or aggregate values that appear separately in the reference.
+  5. Values may appear in both "src_data" and "der_data". Include a source value in "der_data" when it is also part of the gold derived reference.
+  6. Use only values supported by the documents and the requested calculations. Do not invent values or include unrelated document data.
+  7. Write the JSON object to the output path passed as `sys.argv[1]`.
   
   **Documents:**
   """

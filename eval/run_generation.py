@@ -9,7 +9,7 @@ For each canonical instance and a chosen context `variant`:
     python program; we execute/render it to a PNG (see metrics.execution_rate).
 
 Outputs land under:
-  <output>/<model>/<domain>/<variant>/<uid_safe>/{stage1.py, stage1.json,
+  <output>/<model>/<domain>/<variant>/<uid_safe>/{stage1.py, stage1.out.json,
                                                    stage2.py, chart.png}
 which the metrics in eval/metrics/ then read.
 
@@ -21,7 +21,9 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,7 +35,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EVAL_DIR))
 from api_key_pool import load_api_key_pool, resolve_base_url  # noqa: E402
 from instances import load_instances, read_context, uid_safe, REPO  # noqa: E402
-from metrics.execution_rate import render_python  # noqa: E402
+from metrics.execution_rate import DEFAULT_TIMEOUT, render_python  # noqa: E402
 
 PROMPTS = EVAL_DIR / "prompts"
 
@@ -62,6 +64,68 @@ def clean_code(content: str) -> str:
         '', code
     )
     return code.strip()
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON numeric constant: {value}")
+
+
+def execute_stage1(
+    py_path: str | Path,
+    out_json_path: str | Path,
+    timeout: int = DEFAULT_TIMEOUT,
+) -> tuple[bool, str, str]:
+    """Run Stage 1 in a fresh directory and accept only valid JSON output."""
+    py_path = Path(py_path).resolve()
+    out_json_path = Path(out_json_path).resolve()
+    out_json_path.parent.mkdir(parents=True, exist_ok=True)
+
+    legacy_output = out_json_path.with_name("stage1.json")
+    for stale_path in {out_json_path, legacy_output}:
+        if stale_path.exists():
+            stale_path.unlink()
+
+    with tempfile.TemporaryDirectory() as work_dir:
+        work_path = Path(work_dir)
+        requested_output = work_path / out_json_path.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(py_path), str(requested_output)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                cwd=work_dir,
+            )
+        except subprocess.TimeoutExpired:
+            return False, "", "timeout"
+        except OSError as exc:
+            return False, "", f"execution error: {exc}"
+
+        if proc.returncode != 0:
+            detail = proc.stderr.strip() or proc.stdout.strip()
+            return False, "", f"exit {proc.returncode}: {detail[:300]}"
+
+        candidate = requested_output
+        if not candidate.is_file():
+            candidate = work_path / "stage1.json"
+        if not candidate.is_file():
+            return False, "", "no JSON output file produced"
+
+        try:
+            output_text = candidate.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            return False, "", f"output is not UTF-8 JSON: {exc}"
+        try:
+            output_data = json.loads(output_text, parse_constant=_reject_json_constant)
+        except (json.JSONDecodeError, ValueError) as exc:
+            return False, "", f"invalid JSON output: {exc}"
+        if not isinstance(output_data, dict):
+            return False, "", "JSON output must be an object"
+
+        out_json_path.write_text(output_text, encoding="utf-8")
+        return True, output_text, "ok"
 
 
 class TextLLM:
@@ -128,17 +192,21 @@ def process(inst, variant: str, llm: TextLLM | None, out_root: Path, dry_run: bo
         return st
 
     # ---- Stage 1
+    for stale_path in (outdir / "stage1.out.json", outdir / "stage1.json"):
+        if stale_path.exists():
+            stale_path.unlink()
     raw1 = llm.chat(s1_sys, s1_user)
     if not raw1:
         st["status"] = "stage1_llm_failed"
         return st
     (outdir / "stage1.py").write_text(clean_code(raw1), encoding="utf-8")
-    ok1, _ = render_python(outdir / "stage1.py", outdir / "stage1.out.json")  # script writes json to argv1
-    st["stage1_exec"] = (outdir / "stage1.out.json").exists() or (outdir / "stage1.json").exists() or ok1
-    stage1_data = ""
-    p = outdir / "stage1.out.json" if (outdir / "stage1.out.json").exists() else outdir / "stage1.json"
-    if p.exists():
-        stage1_data = p.read_text(encoding="utf-8")
+    ok1, stage1_data, stage1_msg = execute_stage1(
+        outdir / "stage1.py", outdir / "stage1.out.json"
+    )
+    st["stage1_exec"] = ok1
+    if not ok1:
+        st["status"] = "stage1_exec_failed"
+        st["stage1_error"] = stage1_msg
 
     # ---- Stage 2
     s2_sys, s2_user = build_stage2_prompt(inst, stage1_data or context)

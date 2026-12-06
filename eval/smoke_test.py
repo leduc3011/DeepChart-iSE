@@ -8,9 +8,11 @@ Checks:
   3. ER pipeline: a few GOLD stage2 programs execute and render a PNG.
   4. VAS module imports and its rubric prompts load (no API call).
   5. run_generation --dry-run builds prompts for a couple of instances.
+  6. Stage-1 execution accepts only a fresh, valid JSON object.
 """
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -53,6 +55,17 @@ def main() -> int:
             f1d, _, _ = calculate_f1(dv, list(dv))
             check(f"{dom} d_der (.json) self-F1", abs(f1d - 1.0) < 1e-9, f"{len(dv)} values")
 
+    print("2b. CSV cell parsing")
+    with tempfile.TemporaryDirectory() as tmp:
+        csv_path = Path(tmp) / "sample.csv"
+        csv_path.write_text(
+            'year,value\n2024,1.25\n2025,"1,234.50"\n',
+            encoding="utf-8",
+        )
+        values = extract_values_from_file(csv_path)
+        check("CSV cells and quoted thousands separators", values == [2024.0, 1.25, 2025.0, 1234.5],
+              repr(values))
+
     print("3. ER pipeline / G_GT availability")
     with tempfile.TemporaryDirectory() as tmp:
         # academic & finance gold stage2 programs are standalone -> render them
@@ -86,6 +99,39 @@ def main() -> int:
         check("dry-run builds stage1 prompt", st["status"] == "dry_run" and built)
     except Exception as exc:  # noqa: BLE001
         check("dry-run builds stage1 prompt", False, str(exc))
+
+    print("6. Stage-1 JSON output validation")
+    try:
+        import run_generation as rg  # noqa: E402
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output_path = root / "stage1.out.json"
+            valid_script = root / "valid.py"
+            valid_script.write_text(
+                "import json, sys\n"
+                "with open(sys.argv[1], 'w', encoding='utf-8') as f:\n"
+                "    json.dump({'src_data': [1], 'der_data': [2]}, f)\n",
+                encoding="utf-8",
+            )
+            ok, output_text, message = rg.execute_stage1(valid_script, output_path)
+            valid_ok = ok and message == "ok" and json.loads(output_text) == {
+                "src_data": [1], "der_data": [2]
+            }
+            check("valid Stage-1 JSON accepted", valid_ok, message)
+
+            malformed_script = root / "malformed.py"
+            malformed_script.write_text(
+                "import sys\n"
+                "with open(sys.argv[1], 'w', encoding='utf-8') as f:\n"
+                "    f.write('not-json' + 'x' * 2048)\n",
+                encoding="utf-8",
+            )
+            ok, _, message = rg.execute_stage1(malformed_script, output_path)
+            check("malformed output rejected and stale JSON removed",
+                  not ok and not output_path.exists() and message.startswith("invalid JSON"),
+                  message)
+    except Exception as exc:  # noqa: BLE001
+        check("Stage-1 JSON output validation", False, str(exc))
 
     print(f"\n{'ALL PASS' if fails == 0 else str(fails) + ' FAILED'}")
     return 1 if fails else 0

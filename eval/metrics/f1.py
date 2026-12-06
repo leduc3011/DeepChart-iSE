@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+F1_METRIC_VERSION = "bag-numbers-v1_csv-cells-v2"
+
 
 def extract_values(data: Any) -> list[float]:
     """Recursively collect every numeric value from a nested JSON structure.

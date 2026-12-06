@@ -13,7 +13,7 @@ covers academic / finance / research_report uniformly.
    to a PNG → `G_hat`.
 
 Outputs land at `outputs/<model>/<domain>/<variant>/<uid_safe>/`
-(`stage1.py`, `stage1.json`, `stage2.py`, `chart.png`).
+(`stage1.py`, `stage1.out.json`, `stage2.py`, `chart.png`).
 
 ## Metrics (`metrics/`)
 
@@ -27,6 +27,20 @@ Outputs land at `outputs/<model>/<domain>/<variant>/<uid_safe>/`
 F1 uses a **bag-of-numbers** match (greedy, `rel_tol=1e-4`), robust to key
 renaming/ordering. `f1.py` handles every gold format: JSON keeps structure;
 CSV/markdown (academic `d_src` / finance `d_src`) are numeric-tokenized.
+
+### F1 loader version
+
+The current loader is identified by `F1_METRIC_VERSION` in `metrics/f1.py`
+(`bag-numbers-v1_csv-cells-v2`). The F1 matching formula is unchanged, but
+finance CSV references are now tokenized cell-by-cell with `csv.reader`.
+This fixes the legacy whole-file regex merging adjacent comma-delimited fields
+and changes F1_src inputs and scores for Finance. Recompute historical baselines
+and sample results with the current loader before comparing them.
+
+F1_der's JSON loader recursively compares every numeric leaf in the complete
+`d_der.json`, not a selected chart-data field. Stage 1 prompts therefore ask
+for the complete numeric payload of the reference under `der_data`; values can
+also appear in `src_data`.
 
 ## Running
 
