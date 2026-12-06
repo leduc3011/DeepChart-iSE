@@ -22,9 +22,11 @@ user: |
   **Logic Requirements:**
   1. Extract data relevant to the purpose from the "Documents".
   2. Perform any necessary calculations to derive metrics needed for the chart.
-  3. Only retain the data needed to generate the chart.The src_data store only the raw data required by the chart, and the der_data store only the derived data required by the chart. The two data should not overlap.
+  3. Output JSON with "src_data" and "der_data". Only retain the data needed to generate the chart.The src_data store only the raw data required by the chart. Include in "der_data" every chart-relevant numeric value available from the documents or calculated for the chart: raw observations when they are part of the chart data, plus derived values such as means, errors, percentages rates, totals, and statistical results when applicable. Keep repeated values repeated; do not deduplicate, omit, or aggregate raw observations.
+  5. Values may appear in both "src_data" and "der_data". Do not enforce non-overlap.
+  6. Preserve the source's numerical precision and scale. Do not add unrelated numbers from the documents or invent values.
   Save this JSON file to a file, and the Python program will accept an argument indicating the path to the output JSON.
-
+  
   **Documents:**
   """
   {{ data }}

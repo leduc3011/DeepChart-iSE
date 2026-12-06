@@ -48,11 +48,20 @@ def clean_code(content: str) -> str:
     m = re.search(r"```python\s*(.*?)\s*```", content, re.DOTALL) or \
         re.search(r"```\s*(.*?)\s*```", content, re.DOTALL)
     if m:
-        return m.group(1)
-    for fence in ("```python", "```"):
-        if content.startswith(fence):
-            content = content[len(fence):].strip()
-    return content[:-3].strip() if content.endswith("```") else content
+        code = m.group(1)
+    else:
+        code = content
+        for fence in ("```python", "```"):
+            if code.startswith(fence):
+                code = code[len(fence):].strip()
+        if code.endswith("```"):
+            code = code[:-3].strip()
+    code = re.sub(
+        r'(?:!?\[[^\]]*\]\(https?://(?:[a-zA-Z0-9_-]+\.)?googleusercontent\.com/(?:card_content|generated_image|image_generation)[^\)]*\)'
+        r'|\[?https?://(?:[a-zA-Z0-9_-]+\.)?googleusercontent\.com/(?:card_content|generated_image|image_generation)[^\]\s]*\]?)\n?',
+        '', code
+    )
+    return code.strip()
 
 
 class TextLLM:
@@ -98,7 +107,8 @@ def build_stage2_prompt(inst, stage1_data: str) -> tuple[str, str]:
     info = inst.info
     user = Template(user_tpl).render(
         chart_type=info.chart_type or "", chart_purpose=inst.query.template,
-        chart_layout=info.chart_type_subclass or "", data=stage1_data)
+        chart_layout=info.chart_type_subclass or "", data=stage1_data,
+        json_data=stage1_data, code_type="python")
     return system_prompt, user
 
 
@@ -124,9 +134,9 @@ def process(inst, variant: str, llm: TextLLM | None, out_root: Path, dry_run: bo
         return st
     (outdir / "stage1.py").write_text(clean_code(raw1), encoding="utf-8")
     ok1, _ = render_python(outdir / "stage1.py", outdir / "stage1.out.json")  # script writes json to argv1
-    st["stage1_exec"] = (outdir / "stage1.json").exists() or ok1
+    st["stage1_exec"] = (outdir / "stage1.out.json").exists() or (outdir / "stage1.json").exists() or ok1
     stage1_data = ""
-    p = outdir / "stage1.json"
+    p = outdir / "stage1.out.json" if (outdir / "stage1.out.json").exists() else outdir / "stage1.json"
     if p.exists():
         stage1_data = p.read_text(encoding="utf-8")
 

@@ -11,6 +11,7 @@ Both reuse `score_values` below — see f1_src.py / f1_der.py.
 """
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -109,6 +110,18 @@ def extract_values_from_file(path: str | Path) -> list[float]:
     p = Path(path)
     if p.suffix.lower() == ".json":
         return extract_values(load_json(p))
+    if p.suffix.lower() == ".csv":
+        out: list[float] = []
+        with p.open("r", encoding="utf-8", errors="ignore") as f:
+            reader = csv.reader(f)
+            for row in reader:
+                for cell in row:
+                    for tok in _NUM_RE.findall(cell):
+                        try:
+                            out.append(float(tok.replace(",", "")))
+                        except ValueError:
+                            pass
+        return out
     text = p.read_text(encoding="utf-8", errors="ignore")
     out: list[float] = []
     for tok in _NUM_RE.findall(text):
