@@ -10,6 +10,13 @@ system: |
 user: |
   Generate a Python script to process data based on the Chart Purpose.
 
+  extra_prompt = """For each quantity, use the unit and scale requested in the task.
+        If the task does not specify them, preserve the unit and scale stated in the
+        source for extracted values, and label the unit or scale you use for calculated
+        results. Make units and scales explicit where applicable. When a value belongs
+        to a particular period, entity, or category, include that identifier as a field
+        value in the record. Choose fields according to the task and the documents."""
+
   **Chart Type:**
   {{ chart_type }} 
 
@@ -22,11 +29,12 @@ user: |
   **Logic Requirements:**
   1. Extract data relevant to the purpose from the "Documents".
   2. Perform any necessary calculations to derive metrics needed for the chart.
-  3. Output a JSON object with "src_data" and "der_data". Keep "src_data" focused on the raw source values relevant to the query.
-  4. F1_der compares the numeric leaves in "der_data" against every numeric leaf in the complete gold d_der.json, regardless of its key names or nesting. Therefore, "der_data" must preserve the complete numeric payload for this query: include source observations present in the reference, derived values, summaries, errors, rates, totals, statistical results, and numeric annotations/positions when present. Do not restrict it to only the final plotted values. Preserve repeated occurrences and numerical precision; do not deduplicate or aggregate values that appear separately in the reference.
-  5. Values may appear in both "src_data" and "der_data". Include a source value in "der_data" when it is also part of the gold derived reference.
-  6. Use only values supported by the documents and the requested calculations. Do not invent values or include unrelated document data.
-  7. Write the JSON object to the output path passed as `sys.argv[1]`.
+  3. For each quantity, use the unit and scale requested in the task. If the task does not specify them, preserve the unit and scale stated in the source for extracted values, and label the unit or scale you use for calculated results. Make units and scales explicit where applicable. When a value belongs to a particular period, entity, or category, include that identifier as a field value in the record. Choose fields according to the task and the documents.
+  4. Output a JSON object with "src_data" and "der_data". Keep "src_data" focused on the raw source values relevant to the query.
+  5. F1_der compares the numeric leaves in "der_data" against every numeric leaf in the complete gold d_der.json, regardless of its key names or nesting. Therefore, "der_data" must preserve the complete numeric payload for this query: include source observations present in the reference, derived values, summaries, errors, rates, totals, statistical results, and numeric annotations/positions when present. Do not restrict it to only the final plotted values. Preserve repeated occurrences and numerical precision; do not deduplicate or aggregate values that appear separately in the reference.
+  6. Values may appear in both "src_data" and "der_data". Include a source value in "der_data" when it is also part of the gold derived reference.
+  7. Use only values supported by the documents and the requested calculations. Do not invent values or include unrelated document data.
+  8. Write the JSON object to the output path passed as `sys.argv[1]`.
   
   **Documents:**
   """
