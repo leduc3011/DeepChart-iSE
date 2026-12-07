@@ -9,14 +9,7 @@ system: |
 
 user: |
   Generate a Python script to process data based on the Chart Purpose.
-
-  extra_prompt = """For each quantity, use the unit and scale requested in the task.
-        If the task does not specify them, preserve the unit and scale stated in the
-        source for extracted values, and label the unit or scale you use for calculated
-        results. Make units and scales explicit where applicable. When a value belongs
-        to a particular period, entity, or category, include that identifier as a field
-        value in the record. Choose fields according to the task and the documents."""
-
+  
   **Chart Type:**
   {{ chart_type }} 
 
