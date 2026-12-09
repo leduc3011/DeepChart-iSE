@@ -28,6 +28,21 @@ user: |
   6. Values may appear in both "src_data" and "der_data". Include a source value in "der_data" when it is also part of the gold derived reference.
   7. Use only values supported by the documents and the requested calculations. Do not invent values or include unrelated document data.
   8. Write the JSON object to the output path passed as `sys.argv[1]`.
+
+  **CRITICAL EXTRACTION & FORMATTING RULES:**
+  1. **Pure Numeric Values & Explicit Schema:**
+    - Represent every quantitative measurement strictly as a pure numeric value, completely separated from currency symbols, unit suffixes, or text annotations.
+    - Use explicit, descriptive field names for all attributes and identifiers; never encode numeric values or category labels as dictionary keys.
+    - Extract only the source data directly relevant to the Chart Purpose.
+  2. **Unit Consistency:**
+    - Preserve exact raw numeric figures as stated in the source for `src_data`, placing the corresponding unit in a separate string field.
+    - In `der_data`, standardize units before performing calculations and report final metrics strictly in the unit specified by the Chart Purpose. When no target unit is specified for monetary metrics, normalize derived values to base USD by default.
+  3. **Non-Redundant Derived Output:**
+    - Apply all filtering, eligibility criteria, and selection limits before constructing `der_data`, excluding any out-of-scope records.
+    - Present derived data once in a single, canonical structure. Do not duplicate records across multiple formats, repeat values in separate flat arrays, or include unrequested intermediate calculations, alternative unit scales, or extra summary statistics.
+  4. **Thorough Context Scanning & Verification:**
+    - Scan the entire document thoroughly, including middle sections, tables, and appendices, before concluding any data is missing.
+    - Cross-reference table headers and abbreviations against accompanying captions or text, and verify that the selected data matches the exact target scope of the Chart Purpose.
   
   **Documents:**
   """
